@@ -187,7 +187,7 @@ if grep -Fq 'webrender/web -type f -size +4k' package/porxy/daed/Makefile; then
 fi
 
 rm -rf feeds/luci/applications/{luci-app-dockerman,luci-app-samba4,luci-app-aria2,luci-app-diskman}
-rm -rf feeds/packages/net/{samba4,v2ray-geodata,mosdns,sing-box,aria2,ariang,adguardhome}
+rm -rf feeds/packages/net/{samba4,mosdns,sing-box,aria2,ariang,adguardhome}
 
 # drop attendedsysupgrade
 sed -i '/luci-app-attendedsysupgrade/d' \
