@@ -331,9 +331,15 @@ sed -i 's#20) \* 1000#60) \* 1000#g' feeds/luci/modules/luci-base/htdocs/luci-st
 sed -i '/<br \/>/d' feeds/luci/modules/luci-compat/luasrc/view/cbi/full_valuefooter.htm
 
 
-#golang 26.x
+#golang 27.x (tailscale 1.106.4 requires Go >= 1.27.4)
 rm -rf feeds/packages/lang/golang
-git clone https://github.com/sbwml/packages_lang_golang -b 26.x feeds/packages/lang/golang
+git clone https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
+# sbwml's golang feed exposes golang/host; map tailscale's golang1.27/host build dep to it
+sed -i 's|^PKG_BUILD_DEPENDS:=golang1.27/host$|PKG_BUILD_DEPENDS:=golang/host|' feeds/packages/net/tailscale/Makefile
+grep -Fq 'PKG_BUILD_DEPENDS:=golang/host' feeds/packages/net/tailscale/Makefile || {
+  echo "ERROR: failed to map tailscale Go build dependency"
+  exit 1
+}
 
 ./scripts/feeds update -a
 ./scripts/feeds install -a
