@@ -6,6 +6,30 @@ set -x
 sed -ie 's/^\(.\).*vermagic$/\1cp $(TOPDIR)\/.vermagic $(LINUX_DIR)\/.vermagic/' include/kernel-defaults.mk
 grep HASH target/linux/generic/kernel-6.12 | awk -F'HASH-' '{print $2}' | awk '{print $1}' | md5sum | awk '{print $1}' > .vermagic
 
+# datconf's Makefile has no PKG_SOURCE_URL. Fetch its source tarball from the
+# upstream 237 repo's dl/ directory so the MTWiFi user-space tools can build.
+mkdir -p dl
+if [ ! -s dl/datconf-6bb733f7.tar.bz2 ] || ! bzip2 -t dl/datconf-6bb733f7.tar.bz2 >/dev/null 2>&1; then
+  dl_ok=0
+  for dl_url in \
+    "https://raw.githubusercontent.com/padavanonly/immortalwrt-mt798x-6.6/openwrt-24.10-6.6/dl/datconf-6bb733f7.tar.bz2" \
+    "https://raw.githubusercontent.com/BGzEroll/immortalwrt-mt798x-source/openwrt-21.02/dl/datconf-6bb733f7.tar.bz2"; do
+    if curl -fL --retry 3 --connect-timeout 30 -o dl/datconf-6bb733f7.tar.bz2 "$dl_url" \
+      && bzip2 -t dl/datconf-6bb733f7.tar.bz2 >/dev/null 2>&1; then
+      dl_ok=1
+      break
+    fi
+  done
+  [ "$dl_ok" = "1" ] || {
+    echo "ERROR: failed to download datconf source tarball"
+    exit 1
+  }
+fi
+bzip2 -t dl/datconf-6bb733f7.tar.bz2 || {
+  echo "ERROR: datconf source tarball is corrupted"
+  exit 1
+}
+
 # This build uses the closed-source MTWiFi driver (mt_wifi) with the high-power
 # MT7981 config. The stock ITB profile (cmcc_rax3000m) pulls in the open-source
 # mt76 stack, which the import-mtwifi-config.sh script refuses to coexist with.
