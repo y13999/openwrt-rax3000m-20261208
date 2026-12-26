@@ -6,6 +6,28 @@ set -x
 sed -ie 's/^\(.\).*vermagic$/\1cp $(TOPDIR)\/.vermagic $(LINUX_DIR)\/.vermagic/' include/kernel-defaults.mk
 grep HASH target/linux/generic/kernel-6.12 | awk -F'HASH-' '{print $2}' | awk '{print $1}' | md5sum | awk '{print $1}' > .vermagic
 
+# This build uses the closed-source MTWiFi driver (mt_wifi) with the high-power
+# MT7981 config. The stock ITB profile (cmcc_rax3000m) pulls in the open-source
+# mt76 stack, which the import-mtwifi-config.sh script refuses to coexist with.
+# Strip the mt76 packages from the device profile before Kconfig generation.
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("target/linux/mediatek/image/filogic.mk")
+text = path.read_text()
+old = ("  DEVICE_PACKAGES := kmod-mt7915e kmod-mt7981-firmware "
+       "mt7981-wo-firmware kmod-usb3 \\\n\tautomount f2fsck mkf2fs")
+new = "  DEVICE_PACKAGES := kmod-usb3 \\\n\tautomount f2fsck mkf2fs"
+if old in text:
+    text = text.replace(old, new, 1)
+    path.write_text(text)
+    print("Patched cmcc_rax3000m DEVICE_PACKAGES: removed mt76 packages")
+elif new in text:
+    print("cmcc_rax3000m DEVICE_PACKAGES already patched")
+else:
+    raise SystemExit("ERROR: unexpected cmcc_rax3000m DEVICE_PACKAGES block in filogic.mk")
+PY
+
 # M3E LuCI theme (latest upstream).
 rm -rf package/luci-theme-m3e
 git clone --depth=1 https://github.com/shiyu1314/luci-theme-m3e package/luci-theme-m3e
