@@ -32,13 +32,6 @@ grep HASH target/linux/generic/kernel-6.12 | awk -F'HASH-' '{print $2}' | awk '{
 git clone -b packages --depth 1 --single-branch https://github.com/shiyu1314/openwrt-feeds package/xd
 git clone -b porxy --depth 1 --single-branch https://github.com/shiyu1314/openwrt-feeds package/porxy
 
-# MaoFan (猫点饭) theme v1.2.0 - source: https://github.com/huladabang/luci-theme-maofan/releases
-rm -rf maofan-src package/maofan
-git clone --depth 1 -b v1.2.0 https://github.com/huladabang/luci-theme-maofan maofan-src
-mkdir -p package/maofan
-cp -a maofan-src/packages/. package/maofan/
-rm -rf maofan-src
-
 [ -f package/xd/smartdns/Makefile ] && sed -i -E \
   -e 's/[[:space:]]*PACKAGE_smartdns-ui:rust-bindgen\/host//g' \
   -e 's/[[:space:]]*rust-bindgen\/host//g' \
