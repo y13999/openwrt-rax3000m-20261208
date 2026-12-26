@@ -3,26 +3,26 @@ name: openwrt
 on:
   repository_dispatch:
   workflow_dispatch:
-    inputs:             
+    inputs:
       OP_IP:
-        description: '静态IP地址'     
+        description: '静态IP地址'
         required: false
-        default: '192.168.2.1' 
+        default: '192.168.20.1'
         type: string
       OP_author:
-        description: '定制作者'     
+        description: '定制作者'
         required: false
-        default: 'kubulama' 
-        type: string    
+        default: 'y13999'
+        type: string
       CUSTOM_PLUGINS:
         description: '自定义插件名称，用空格分隔'
         required: false
-        default: 'luci-app-zerotier luci-app-socat luci-app-samba4 luci-theme-m3e luci-app-ttyd luci-app-diskman luci-app-daed luci-i18n-daed-zh-cn'
+        default: 'kmod-wireguard wireguard-tools luci-proto-wireguard rpcd-mod-wireguard luci-app-upnp luci-i18n-upnp-zh-cn luci-app-daed luci-i18n-daed-zh-cn v2ray-geoip v2ray-geosite luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts etherwake luci-app-autoreboot luci-i18n-autoreboot-zh-cn nlbwmon luci-theme-m3e luci-app-ttyd tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn'
         type: string
       BUILD_DATE:
         description: '固件发布日期，留空则使用当天日期'
         required: false
-        default: '20260824'
+        default: '20261226'
         type: string
 
 permissions:
@@ -44,14 +44,8 @@ jobs:
           - device: "mt7981-multi"
             config: |
               CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m-emmc=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m-nand=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m-256m-nand=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_xr30-emmc=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_xr30-nand=y
-              CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_jcg_q30-pro=y
 
-    steps: 
+    steps:
     - name: 检查分支
       uses: actions/checkout@v6
 
@@ -94,31 +88,17 @@ jobs:
         echo "CUSTOM_PLUGINS=${{ github.event.inputs.CUSTOM_PLUGINS }}" >> $GITHUB_ENV
         echo "DEVICE_NAME=${{ matrix.device }}" >> $GITHUB_ENV
         echo "SOURCE_NAME=${{ matrix.source }}" >> $GITHUB_ENV
-        echo "REPO_URL=https://github.com/shiyu1314/openwrt-source" >> $GITHUB_ENV
-        echo "REPO_BRANCH=openwrt-25.12" >> $GITHUB_ENV
+        echo "REPO_URL=https://github.com/padavanonly/immortalwrt-mt798x-6.6" >> $GITHUB_ENV
+        echo "REPO_BRANCH=openwrt-25.12-flowoffload-mtwifi" >> $GITHUB_ENV
+        echo "release_tag=openwrt-25.12-flowoffload-mtwifi" >> $GITHUB_ENV
 
     - name: 克隆源代码
       working-directory: /workdir
       run: |
         df -hT $PWD
-        git clone $REPO_URL $SOURCE_NAME
+        git clone -b $REPO_BRANCH --depth 1 --single-branch $REPO_URL $SOURCE_NAME
         ln -sf /workdir/$SOURCE_NAME $GITHUB_WORKSPACE/$SOURCE_NAME
-        
-    - name: 切换分支
-      run: |
-        cd $SOURCE_NAME
-        case $REPO_BRANCH in
-          openwrt-25.12)
-            _release_tag=$(git tag --sort=taggerdate --list 'v25.*' | tail -1)
-            git checkout $_release_tag
-            _prerelease=false
-            ;;
-          *)
-            echo "Can't get local/upstream's branch/tags"
-            ;;
-        esac
-        echo "release_tag=$_release_tag" >> $GITHUB_ENV  
-        
+
     - name: 取回缓存 staging_dir
       id: build-cache
       uses: actions/cache/restore@v5
@@ -131,14 +111,9 @@ jobs:
           ${{ matrix.source }}/build_dir/toolchain-*
           ${{ matrix.source }}/bin/packages
           ${{ matrix.source }}/bin/targets
-        key: ${{ matrix.source }}-${{ matrix.device }}-build-cache-${{ github.run_id }}
+        key: mt798x-${{ matrix.source }}-${{ matrix.device }}-build-cache-${{ github.run_id }}
         restore-keys: |
-          ${{ matrix.source }}-${{ matrix.device }}-build-cache-
-          ${{ matrix.source }}-jcg-q30-pro-build-cache-
-          ${{ matrix.source }}-xr30-emmc-build-cache-
-          ${{ matrix.source }}-xr30-nand-build-cache-
-          ${{ matrix.source }}-rax3000m-emmc-build-cache-
-          ${{ matrix.source }}-rax3000m-nand-build-cache-
+          mt798x-${{ matrix.source }}-${{ matrix.device }}-build-cache-
 
     - name: Validate toolchain cache
       run: |
@@ -152,25 +127,19 @@ jobs:
           echo "::warning::Dropping restored Go module cache; it can be left incomplete by failed daed builds."
           rm -rf dl/go-mod-cache
         fi
-            
-    - name: patch修补
+
+    - name: 更新 feeds
       run: |
         set -x
         cd $SOURCE_NAME
         [ -d ./staging_dir ] && find ./staging_dir/ -name '*' -exec touch {} \; >/dev/null 2>&1 || true
         ./scripts/feeds update -a
-        cd .. 
-        [ -e patch ] && cp -rf patch/diy/*.patch $SOURCE_NAME
-        [ -e patch ] && cp -rf patch/luci/*.patch $SOURCE_NAME/feeds/luci
-        
+
     - name: 加载自定义脚本
       run: |
         chmod +x $DIY_P1_SH
         cd $SOURCE_NAME
         $GITHUB_WORKSPACE/$DIY_P1_SH
-        cd ..
-        [ -e patch ] && cp -rf patch/nginx/luci.locations $SOURCE_NAME/feeds/packages/net/nginx/files-luci-support
-        [ -e patch ] && cp -rf patch/nginx/uci.conf.template $SOURCE_NAME/feeds/packages/net/nginx-util/files
 
     - name: 加载自定义配置
       run: |
@@ -180,21 +149,30 @@ jobs:
         CONFIG_TARGET_mediatek_filogic=y
         ${{ matrix.config }}
         EOF
-        
+
         [ -e config ] && cat config/config-common >> $SOURCE_NAME/.config
-        
+
         sed -i "s/192.168.1.1/${{ github.event.inputs.OP_IP }}/" $SOURCE_NAME/package/base-files/files/bin/config_generate
-        
+
         IFS=' ' read -r -a plugins <<< "${{ github.event.inputs.CUSTOM_PLUGINS }}"
         for plugin in "${plugins[@]}"; do
           echo "CONFIG_PACKAGE_${plugin}=y" >> $SOURCE_NAME/.config
         done
-    
+
+    - name: 导入 MTWiFi 大功率配置
+      run: |
+        cd $SOURCE_NAME
+        sh mtwifi_config/import-mtwifi-config.sh mt7981
+
     - name: 下载编译依赖
       id: package
       run: |
         cd $SOURCE_NAME
         make defconfig
+        for pkg in kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-daed daed luci-app-tailscale-community tailscale luci-theme-m3e luci-app-ttyd luci-app-upnp luci-app-ddns ddns-scripts etherwake luci-app-autoreboot nlbwmon; do
+          grep -qE "^CONFIG_PACKAGE_${pkg}=[ym]$" .config || { echo "ERROR: package ${pkg} is not enabled after defconfig"; exit 1; }
+        done
+        grep -qE '^CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m=y$' .config || { echo "ERROR: cmcc_rax3000m device is not selected"; exit 1; }
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -209,7 +187,7 @@ jobs:
         make toolchain/install -j$(nproc) || yes n | make toolchain/install -j1 V=s
         make target/compile -j$(nproc) || yes n | make target/compile -j1 V=s
         make package/kernel/bpf-headers/compile V=s || yes n | make package/kernel/bpf-headers/compile V=s
-    
+
     - name: 编译源码
       id: compile
       run: |
@@ -235,7 +213,7 @@ jobs:
           ${{ matrix.source }}/build_dir/toolchain-*
           ${{ matrix.source }}/bin/packages
           ${{ matrix.source }}/bin/targets
-        key: ${{ matrix.source }}-${{ matrix.device }}-build-cache-${{ github.run_id }}
+        key: mt798x-${{ matrix.source }}-${{ matrix.device }}-build-cache-${{ github.run_id }}
 
     - name: 查看磁盘使用情况
       if: (!cancelled())
@@ -268,7 +246,9 @@ jobs:
         files: ${{ env.FIRMWARE }}/*
         body: |
           ====================固件信息=======================
-          分支：${{ env.release_tag }}
+          源码分支：${{ env.release_tag }}
+          源码仓库：https://github.com/padavanonly/immortalwrt-mt798x-6.6
+          WiFi方案：MT7981 MTWiFi 大功率（mtwifi_config/7981.config）
           静态IP：${{ github.event.inputs.OP_IP }}
           插件：${{ github.event.inputs.CUSTOM_PLUGINS }}
           定制作者：${{ github.event.inputs.OP_author }}
