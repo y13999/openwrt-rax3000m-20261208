@@ -60,6 +60,21 @@ test -f package/luci-theme-m3e/Makefile || {
   exit 1
 }
 
+# Local LuCI app: "Network -> Hardware Acceleration" page that toggles the
+# firewall flow-offloading / flow-offloading-hw (nft flowtable PPE/WED offload).
+HWACCEL_SRC="${GITHUB_WORKSPACE}/custom-packages/luci-app-hwaccel"
+[ -d "$HWACCEL_SRC" ] || {
+  echo "ERROR: missing custom-packages/luci-app-hwaccel in $GITHUB_WORKSPACE"
+  exit 1
+}
+rm -rf package/luci-app-hwaccel
+cp -a "$HWACCEL_SRC" package/luci-app-hwaccel
+chmod 0755 package/luci-app-hwaccel/root/etc/uci-defaults/98-hwaccel-defaults
+test -f package/luci-app-hwaccel/Makefile || {
+  echo "ERROR: failed to install luci-app-hwaccel package"
+  exit 1
+}
+
 # Use QiuSimons' newer daed/luci-app-daed packages while keeping package names
 # compatible with the existing luci-app-daed selection.
 rm -rf package/porxy

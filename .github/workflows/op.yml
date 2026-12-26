@@ -17,7 +17,7 @@ on:
       CUSTOM_PLUGINS:
         description: '自定义插件名称，用空格分隔'
         required: false
-        default: 'kmod-wireguard wireguard-tools luci-proto-wireguard rpcd-mod-wireguard luci-app-upnp luci-i18n-upnp-zh-cn luci-app-daed luci-i18n-daed-zh-cn v2ray-geoip v2ray-geosite luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts etherwake luci-app-autoreboot luci-i18n-autoreboot-zh-cn nlbwmon luci-theme-m3e luci-app-ttyd tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn'
+        default: 'kmod-wireguard wireguard-tools luci-proto-wireguard rpcd-mod-wireguard luci-app-upnp luci-i18n-upnp-zh-cn luci-app-daed luci-i18n-daed-zh-cn v2ray-geoip v2ray-geosite luci-app-ddns luci-i18n-ddns-zh-cn ddns-scripts etherwake luci-app-autoreboot luci-i18n-autoreboot-zh-cn nlbwmon luci-theme-m3e luci-app-ttyd tailscale luci-app-tailscale-community luci-i18n-tailscale-community-zh-cn luci-app-hwaccel'
         type: string
       BUILD_DATE:
         description: '固件发布日期，留空则使用当天日期'
@@ -169,10 +169,11 @@ jobs:
       run: |
         cd $SOURCE_NAME
         make defconfig
-        for pkg in kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-daed daed luci-app-tailscale-community tailscale luci-theme-m3e luci-app-ttyd luci-app-upnp luci-app-ddns ddns-scripts etherwake luci-app-autoreboot nlbwmon; do
+        for pkg in kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-daed daed luci-app-tailscale-community tailscale luci-theme-m3e luci-app-ttyd luci-app-upnp luci-app-ddns ddns-scripts etherwake luci-app-autoreboot nlbwmon kmod-nft-offload kmod-warp luci-app-hwaccel; do
           grep -qE "^CONFIG_PACKAGE_${pkg}=[ym]$" .config || { echo "ERROR: package ${pkg} is not enabled after defconfig"; exit 1; }
         done
         grep -qE '^CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m=y$' .config || { echo "ERROR: cmcc_rax3000m device is not selected"; exit 1; }
+        test -f package/luci-app-hwaccel/root/etc/uci-defaults/98-hwaccel-defaults || { echo "ERROR: hardware offload uci-defaults script missing"; exit 1; }
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -249,6 +250,7 @@ jobs:
           源码分支：${{ env.release_tag }}
           源码仓库：https://github.com/padavanonly/immortalwrt-mt798x-6.6
           WiFi方案：MT7981 MTWiFi 大功率（mtwifi_config/7981.config）
+          硬件加速：nftables flowtable 硬件卸载（MediaTek PPE/WED），默认开启；LuCI 网络 -> 硬件加速 可切换
           静态IP：${{ github.event.inputs.OP_IP }}
           插件：${{ github.event.inputs.CUSTOM_PLUGINS }}
           定制作者：${{ github.event.inputs.OP_author }}

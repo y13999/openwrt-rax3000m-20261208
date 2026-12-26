@@ -1,0 +1,14 @@
+{
+	"admin/network/hwaccel": {
+		"title": "硬件加速",
+		"order": 65,
+		"action": {
+			"type": "view",
+			"path": "hwaccel/hwaccel"
+		},
+		"depends": {
+			"acl": [ "luci-app-hwaccel" ],
+			"uci": { "firewall": true }
+		}
+	}
+}

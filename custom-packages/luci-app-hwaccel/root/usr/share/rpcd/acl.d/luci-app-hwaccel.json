@@ -1,0 +1,11 @@
+{
+	"luci-app-hwaccel": {
+		"description": "Grant access to hardware acceleration settings",
+		"read": {
+			"uci": [ "firewall" ]
+		},
+		"write": {
+			"uci": [ "firewall" ]
+		}
+	}
+}
