@@ -229,6 +229,29 @@ rm -rf feeds/packages/net/daed feeds/luci/applications/luci-app-daed
 
 sed -i 's|/bin/login|/bin/login -f root|g' feeds/packages/utils/ttyd/files/ttyd.config
 
+# nginx's default LuCI site redirects HTTP to a self-signed HTTPS listener.
+# The ttyd (7681) and DAED (2023) LuCI pages embed plain-HTTP iframes, which
+# browsers block as mixed content when LuCI is opened over HTTPS. Serve LuCI
+# on plain HTTP instead so both embedded interfaces load.
+mkdir -p package/base-files/files/etc/uci-defaults
+cat > package/base-files/files/etc/uci-defaults/99-nginx-http-only <<'EOF'
+#!/bin/sh
+# Serve LuCI over plain HTTP on port 80 (no HTTPS redirect).
+uci -q delete nginx._lan.listen
+uci -q add_list nginx._lan.listen='80'
+uci -q add_list nginx._lan.listen='[::]:80'
+uci -q delete nginx._lan.ssl_certificate
+uci -q delete nginx._lan.ssl_certificate_key
+uci -q delete nginx._lan.ssl_session_cache
+uci -q delete nginx._lan.ssl_session_timeout
+uci -q delete nginx._lan.uci_manage_ssl
+uci -q delete nginx._redirect2ssl
+uci -q commit nginx
+/etc/init.d/nginx restart >/dev/null 2>&1
+exit 0
+EOF
+chmod 0755 package/base-files/files/etc/uci-defaults/99-nginx-http-only
+
 sudo rm -rf package/base-files/files/etc/banner
 
 sed -i "s/%D %V %C/%D %V $(TZ=UTC-8 date +%Y.%m.%d)/" package/base-files/files/etc/openwrt_release
